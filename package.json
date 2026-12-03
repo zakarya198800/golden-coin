@@ -1,0 +1,7 @@
+{
+  "name": "golden-coin-wrapper",
+  "private": true,
+  "scripts": {
+    "build": "unzip -o project.zip && if [ -d project ]; then cp -rn project/* . && cp -rn project/.[!.]* . 2>/dev/null || true; fi && npm install --legacy-peer-deps && npm run build"
+  }
+}
