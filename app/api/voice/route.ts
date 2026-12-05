@@ -1,5 +1,5 @@
 import twilio from 'twilio'
-import { affordableSeconds, parseBalance } from '@/lib/billing'
+import { affordableSeconds, getRatePerMinuteMilli, parseBalance } from '@/lib/billing'
 import { getCallerId, toE164 } from '@/lib/phone'
 
 export const dynamic = 'force-dynamic'
@@ -60,8 +60,11 @@ async function handle(request: Request) {
   }
 
   const balanceMilli = parseBalance(params.Balance ?? params.balance)
-  const timeLimit = balanceMilli == null ? undefined : affordableSeconds(balanceMilli, to
-)
+  const rateMilli = getRatePerMinuteMilli(to)
+  if (balanceMilli != null && balanceMilli < rateMilli) {
+    return sayAndHangup('Your Golden Coin balance is too low to place this call.')
+  }
+  const timeLimit = balanceMilli == null ? undefined : affordableSeconds(balanceMilli, to)
   if (timeLimit !== undefined && timeLimit < 60) {
     return sayAndHangup('Your Golden Coin balance is too low to place this call.')
   }

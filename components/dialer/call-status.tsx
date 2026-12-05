@@ -9,9 +9,11 @@ type Props = {
   elapsed: number
   costMilli: number
   notice: string | null
+  error?: string | null
 }
 
-export function CallStatusBar({ t, status, elapsed, costMilli, notice }: Props) {
+export function CallStatusBar({ t, status, elapsed, costMilli, notice, error }: Props) {
+  const message = error ?? notice
   const label = {
     idle: t.idle,
     connecting: t.connecting,
@@ -50,9 +52,9 @@ export function CallStatusBar({ t, status, elapsed, costMilli, notice }: Props) 
           </span>
         </p>
       )}
-      {notice && (
+      {message && (
         <p role="alert" className="text-pretty text-xs text-destructive">
-          {notice}
+          {message}
         </p>
       )}
     </div>

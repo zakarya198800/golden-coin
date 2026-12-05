@@ -31,14 +31,21 @@ const PREFIX_RATES_MILLI: Array<[string, number]> = [
   ['+1', 100],   // USA & Canada (min 0.10 GLD)
 ]
 
+const DEFAULT_INTERNATIONAL_RATE_MILLI = 250
+
+// Longest prefix first so e.g. "+1" can never shadow a longer, more specific code.
+const SORTED_PREFIX_RATES = [...PREFIX_RATES_MILLI].sort((a, b) => b[0].length - a[0].length)
+
 export function getRatePerMinuteMilli(toNumber?: string | null): number {
   if (!toNumber) return RATE_PER_MINUTE_MILLI
   const cleaned = toNumber.trim()
-  for (const [prefix, rate] of PREFIX_RATES_MILLI) {
-    if (cleaned.startsWith(prefix)) return rate
-  }
-  // Default international fallback: 0.25 GLD/min
-  return cleaned.startsWith('+') ? 250 : RATE_PER_MINUTE_MILLI
+  const match = SORTED_PREFIX_RATES.find(([prefix]) => cleaned.startsWith(prefix))
+  const rate = match
+    ? match[1]
+    : cleaned.startsWith('+')
+      ? DEFAULT_INTERNATIONAL_RATE_MILLI
+      : RATE_PER_MINUTE_MILLI
+  return Math.max(rate, RATE_PER_MINUTE_MILLI)
 }
 
 export function toMilli(gld: number): number {

@@ -9,7 +9,7 @@ import { CallStatusBar } from './call-status'
 import { Keypad } from './keypad'
 import { NumberEntry } from './number-entry'
 import { useTwilioCall } from '@/hooks/use-twilio-call'
-import { E164_PATTERN, MIN_BALANCE_MILLI, fromMilli, getRatePerMinuteMilli } from '@/lib/billing'
+import { E164_PATTERN, fromMilli, getRatePerMinuteMilli } from '@/lib/billing'
 import { COUNTRIES, type Country } from '@/lib/countries'
 import { dictionaries, type Lang } from '@/lib/i18n'
 
@@ -127,7 +127,7 @@ export function Dialer({ walletId, initialBalanceMilli, initialLang }: Props) {
   const active = status === 'connecting' || status === 'ringing' || status === 'in-call'
   const nationalNumber = number.replace(/[^\d]/g, '').replace(/^0+/, '')
   const e164 = `+${country.dial}${nationalNumber}`
-  const requiredRateMilli = nationalNumber.length > 0 ? getRatePerMinuteMilli(e164) : MIN_BALANCE_MILLI
+  const requiredRateMilli = getRatePerMinuteMilli(e164)
   const lowBalance = balanceMilli < requiredRateMilli
 
   function resetEndedState() {
@@ -180,7 +180,7 @@ export function Dialer({ walletId, initialBalanceMilli, initialLang }: Props) {
       onToggleLang={() => setLang(lang === 'ar' ? 'en' : 'ar')}
       actions={<AdminDrawer t={t} walletId={walletId} />}
     >
-      <BalanceCard t={t} walletId={walletId} balanceMilli={balanceMilli} costMilli={costMilli} />
+      <BalanceCard t={t} walletId={walletId} balanceMilli={balanceMilli} rateMilli={requiredRateMilli} />
 
       {lowBalance && !active && (
         <p role="alert" className="rounded-2xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-center text-sm text-amber-200">
@@ -202,7 +202,7 @@ export function Dialer({ walletId, initialBalanceMilli, initialLang }: Props) {
         }}
       />
 
-      <CallStatusBar t={t} status={status} elapsed={elapsed} error={errorText} notice={notice} />
+      <CallStatusBar t={t} status={status} elapsed={elapsed} costMilli={costMilli} error={errorText} notice={notice} />
 
       <div className="mt-auto flex flex-col gap-4">
         <Keypad onPress={press} />

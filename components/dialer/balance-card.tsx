@@ -5,10 +5,11 @@ type Props = {
   t: Dict
   walletId: string
   balanceMilli: number
+  rateMilli?: number
 }
 
-export function BalanceCard({ t, walletId, balanceMilli }: Props) {
-  const talkMinutes = Math.floor(balanceMilli / RATE_PER_MINUTE_MILLI)
+export function BalanceCard({ t, walletId, balanceMilli, rateMilli = RATE_PER_MINUTE_MILLI }: Props) {
+  const talkMinutes = Math.floor(balanceMilli / rateMilli)
 
   return (
     <section
@@ -45,7 +46,7 @@ export function BalanceCard({ t, walletId, balanceMilli }: Props) {
           <dt className="text-xs text-muted-foreground">{t.rate}</dt>
           <dd className="font-semibold text-gold-soft">
             <span dir="ltr" className="font-mono">
-              {formatGld(RATE_PER_MINUTE_MILLI)}
+              {formatGld(rateMilli)}
             </span>{' '}
             {t.perMin}
           </dd>
