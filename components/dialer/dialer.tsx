@@ -9,7 +9,7 @@ import { CallStatusBar } from './call-status'
 import { Keypad } from './keypad'
 import { NumberEntry } from './number-entry'
 import { useTwilioCall } from '@/hooks/use-twilio-call'
-import { E164_PATTERN, MIN_BALANCE_MILLI, RATE_PER_MINUTE_MILLI, fromMilli } from '@/lib/billing'
+import { E164_PATTERN, MIN_BALANCE_MILLI, fromMilli, getRatePerMinuteMilli } from '@/lib/billing'
 import { COUNTRIES, type Country } from '@/lib/countries'
 import { dictionaries, type Lang } from '@/lib/i18n'
 
@@ -22,7 +22,7 @@ type Props = {
 function notifyWallet(payload: Record<string, unknown>) {
   if (typeof window !== 'undefined' && window.parent !== window) {
     window.parent.postMessage({ source: 'golden-coin-dialer', ...payload }, '*')
- }
+  }
 
   if (payload.type === 'call-ended' && typeof fetch !== 'undefined') {
     fetch('/api/status', {
@@ -37,7 +37,6 @@ function notifyWallet(payload: Record<string, unknown>) {
       }),
     }).catch(() => {})
   }
- }
 }
 
 export function Dialer({ walletId, initialBalanceMilli, initialLang }: Props) {
@@ -92,6 +91,7 @@ export function Dialer({ walletId, initialBalanceMilli, initialLang }: Props) {
     const startedAt = Date.now()
     minutesChargedRef.current = 0
     costRef.current = 0
+    const currentRateMilli = getRatePerMinuteMilli(dialedRef.current)
 
     const tick = () => {
       const seconds = Math.floor((Date.now() - startedAt) / 1000)
@@ -100,18 +100,18 @@ export function Dialer({ walletId, initialBalanceMilli, initialLang }: Props) {
 
       const minutesStarted = Math.floor(seconds / 60) + 1
       while (minutesChargedRef.current < minutesStarted) {
-        if (balanceRef.current < RATE_PER_MINUTE_MILLI) {
+        if (balanceRef.current < currentRateMilli) {
           setNotice(depletedMessage)
           hangupRef.current()
           return
         }
-        balanceRef.current -= RATE_PER_MINUTE_MILLI
-        costRef.current += RATE_PER_MINUTE_MILLI
+        balanceRef.current -= currentRateMilli
+        costRef.current += currentRateMilli
         minutesChargedRef.current += 1
         notifyWallet({
           type: 'charge',
           walletId,
-          amountGld: fromMilli(RATE_PER_MINUTE_MILLI),
+          amountGld: fromMilli(currentRateMilli),
           balanceGld: fromMilli(balanceRef.current),
         })
       }
@@ -127,7 +127,8 @@ export function Dialer({ walletId, initialBalanceMilli, initialLang }: Props) {
   const active = status === 'connecting' || status === 'ringing' || status === 'in-call'
   const nationalNumber = number.replace(/[^\d]/g, '').replace(/^0+/, '')
   const e164 = `+${country.dial}${nationalNumber}`
-  const lowBalance = balanceMilli < MIN_BALANCE_MILLI
+  const requiredRateMilli = nationalNumber.length > 0 ? getRatePerMinuteMilli(e164) : MIN_BALANCE_MILLI
+  const lowBalance = balanceMilli < requiredRateMilli
 
   function resetEndedState() {
     if (status === 'ended') {
@@ -149,12 +150,13 @@ export function Dialer({ walletId, initialBalanceMilli, initialLang }: Props) {
 
   function call() {
     resetEndedState()
-    if (balanceRef.current < MIN_BALANCE_MILLI) {
-      setNotice(t.lowBalance)
-      return
-    }
     if (!E164_PATTERN.test(e164)) {
       setNotice(t.invalidNumber)
+      return
+    }
+    const callRateMilli = getRatePerMinuteMilli(e164)
+    if (balanceRef.current < callRateMilli) {
+      setNotice(t.lowBalance)
       return
     }
     setNotice(null)
@@ -178,10 +180,10 @@ export function Dialer({ walletId, initialBalanceMilli, initialLang }: Props) {
       onToggleLang={() => setLang(lang === 'ar' ? 'en' : 'ar')}
       actions={<AdminDrawer t={t} walletId={walletId} />}
     >
-      <BalanceCard t={t} walletId={walletId} balanceMilli={balanceMilli} />
+      <BalanceCard t={t} walletId={walletId} balanceMilli={balanceMilli} costMilli={costMilli} />
 
       {lowBalance && !active && (
-        <p role="alert" className="rounded-2xl border border-hangup/40 bg-hangup/10 px-4 py-3 text-center text-sm text-foreground">
+        <p role="alert" className="rounded-2xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-center text-sm text-amber-200">
           {t.lowBalance}
         </p>
       )}
@@ -200,7 +202,7 @@ export function Dialer({ walletId, initialBalanceMilli, initialLang }: Props) {
         }}
       />
 
-      <CallStatusBar t={t} status={status} elapsed={elapsed} costMilli={costMilli} notice={notice ?? errorText} />
+      <CallStatusBar t={t} status={status} elapsed={elapsed} error={errorText} notice={notice} />
 
       <div className="mt-auto flex flex-col gap-4">
         <Keypad onPress={press} />
