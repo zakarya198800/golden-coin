@@ -1,7 +1,45 @@
-// Amounts are tracked in milli-GLD (1 GLD = 1000) to avoid floating-point drift.
-export const RATE_PER_MINUTE_MILLI = 50
-export const MIN_BALANCE_MILLI = 50
+// Amounts are tracked in milli-GLD (1 GLD = 1000 milli-GLD)
+export const RATE_PER_MINUTE_MILLI = 100
+export const MIN_BALANCE_MILLI = 100
 export const MAX_CALL_SECONDS = 4 * 60 * 60
+
+// Dynamic per-country rate in milli-GLD (min 0.10 GLD = 100, else ~2x Twilio cost)
+const PREFIX_RATES_MILLI: Array<[string, number]> = [
+  ['+967', 700], // Yemen (~$0.35 * 2 = 0.70 GLD)
+  ['+963', 450], // Syria
+  ['+964', 420], // Iraq
+  ['+249', 400], // Sudan
+  ['+962', 360], // Jordan
+  ['+961', 340], // Lebanon
+  ['+970', 360], // Palestine
+  ['+218', 500], // Libya
+  ['+216', 900], // Tunisia
+  ['+213', 950], // Algeria
+  ['+212', 650], // Morocco
+  ['+20', 300],  // Egypt
+  ['+966', 260], // Saudi Arabia
+  ['+971', 360], // UAE
+  ['+965', 220], // Kuwait
+  ['+974', 320], // Qatar
+  ['+973', 220], // Bahrain
+  ['+968', 360], // Oman
+  ['+90', 320],  // Turkey
+  ['+44', 100],  // UK (min 0.10 GLD)
+  ['+49', 100],  // Germany (min 0.10 GLD)
+  ['+33', 100],  // France (min 0.10 GLD)
+  ['+91', 100],  // India (min 0.10 GLD)
+  ['+1', 100],   // USA & Canada (min 0.10 GLD)
+]
+
+export function getRatePerMinuteMilli(toNumber?: string | null): number {
+  if (!toNumber) return RATE_PER_MINUTE_MILLI
+  const cleaned = toNumber.trim()
+  for (const [prefix, rate] of PREFIX_RATES_MILLI) {
+    if (cleaned.startsWith(prefix)) return rate
+  }
+  // Default international fallback: 0.25 GLD/min
+  return cleaned.startsWith('+') ? 250 : RATE_PER_MINUTE_MILLI
+}
 
 export function toMilli(gld: number): number {
   return Math.round(gld * 1000)
@@ -25,8 +63,9 @@ export function formatGld(milli: number): string {
   }).format(fromMilli(milli))
 }
 
-export function affordableSeconds(balanceMilli: number): number {
-  const minutes = Math.floor(balanceMilli / RATE_PER_MINUTE_MILLI)
+export function affordableSeconds(balanceMilli: number, toNumber?: string | null): number {
+  const rate = getRatePerMinuteMilli(toNumber)
+  const minutes = Math.floor(balanceMilli / rate)
   return Math.min(minutes * 60, MAX_CALL_SECONDS)
 }
 
