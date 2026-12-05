@@ -60,7 +60,8 @@ async function handle(request: Request) {
   }
 
   const balanceMilli = parseBalance(params.Balance ?? params.balance)
-  const timeLimit = balanceMilli == null ? undefined : affordableSeconds(balanceMilli)
+  const timeLimit = balanceMilli == null ? undefined : affordableSeconds(balanceMilli, to
+)
   if (timeLimit !== undefined && timeLimit < 60) {
     return sayAndHangup('Your Golden Coin balance is too low to place this call.')
   }
